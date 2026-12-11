@@ -1,0 +1,43 @@
+# =============================================================================
+# dbt_project.yml — "bản đồ" của project dbt.
+# =============================================================================
+name: vn_prices
+version: "1.0.0"
+# Phải trùng với tên profile trong profiles.yml (thông tin kết nối DB).
+profile: vn_prices
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+clean-targets: ["target"]
+
+# Hằng số dùng trong SQL qua {{ var('ten') }}. Để ở đây thay vì viết cứng
+# trong SQL: ai đọc cũng biết con số 37.5 từ đâu ra.
+vars:
+  grams_per_luong: 37.5          # 1 lượng (cây) vàng = 37,5 gram
+  grams_per_troy_oz: 31.1034768  # 1 troy ounce = 31,1034768 gram
+  liters_per_barrel: 158.987294928  # 1 thùng dầu (barrel) = 158,987 lít
+  # Ngày đầu tiên của bảng lịch (dim_date). Trước ngày này coi như không có dữ liệu.
+  calendar_start_date: "2025-01-01"
+  # Giá trị "mang sang" (carry forward) tối đa bao nhiêu ngày khi nguồn không có
+  # dữ liệu (cuối tuần, lễ, FRED chậm). Quá ngưỡng => để NULL, không bịa số cũ.
+  max_carry_forward_days: 10
+
+models:
+  vn_prices:
+    # Tầng STAGING (silver): làm sạch, đổi kiểu, đặt tên cột chuẩn.
+    # Dùng VIEW: không tốn chỗ lưu, luôn phản ánh raw mới nhất.
+    staging:
+      +schema: staging
+      +materialized: view
+    # Tầng MARTS (gold): bảng sẵn sàng cho dashboard.
+    # Dùng TABLE: dashboard truy vấn nhanh, không phải tính lại mỗi lần mở.
+    marts:
+      +schema: marts
+      +materialized: table
+      # Model ghép NHIỀU nguồn nằm trong thư mục con analytics/ và được gắn tag.
+      # DAG lấy dữ liệu của từng nguồn sẽ "--exclude tag:cross_source"; riêng DAG
+      # analytics_marts build nhóm này sau khi mọi nguồn đã về (Giai đoạn 6).
+      analytics:
+        +tags: ["cross_source"]

@@ -1,0 +1,24 @@
+# Runtime data
+logs/
+__pycache__/
+*.pyc
+
+# Secrets / local config
+.env
+config/airflow.cfg
+
+# Ghi chú cá nhân (không mount vào container)
+notes/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# dbt (file sinh ra khi chay)
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+.venv/

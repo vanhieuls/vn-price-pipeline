@@ -1,0 +1,92 @@
+# =============================================================================
+# SOURCES: khai báo các bảng raw do Airflow ghi vào (dbt KHÔNG tạo các bảng này).
+#
+# Khai báo source để:
+#   - Trong SQL viết {{ source('vcb', 'exchange_rates') }} thay vì tên bảng cứng
+#     => dbt biết model nào phụ thuộc nguồn nào (vẽ được lineage graph).
+#   - Chạy được `dbt source freshness`: kiểm tra dữ liệu có bị cũ không.
+# =============================================================================
+sources:
+  - name: vcb
+    description: Tỷ giá ngoại tệ Vietcombank (API công khai, có lịch sử theo ngày).
+    schema: raw
+    config:
+      # Cột dùng để đo độ tươi: thời điểm Airflow ghi bản ghi.
+      loaded_at_field: fetched_at
+      # DAG chạy mỗi ngày => quá 26 giờ chưa có bản mới là đáng ngờ (warn),
+      # quá 50 giờ (lỡ 2 lần chạy) là có vấn đề thật (error).
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: exchange_rates
+        identifier: vcb_exchange_rates   # tên bảng thật trong Postgres
+        description: Mỗi dòng = 1 lần gọi API, payload là JSON nguyên văn.
+        columns:
+          - name: request_date
+            data_tests: [not_null]
+          - name: payload
+            data_tests: [not_null]
+
+  - name: pnj
+    description: Lịch sử giá vàng trong ngày của PNJ (nhiều lần cập nhật/ngày).
+    schema: raw
+    config:
+      loaded_at_field: fetched_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: gold_prices
+        identifier: pnj_gold_prices
+        columns:
+          - name: request_date
+            data_tests: [not_null]
+
+  - name: petrolimex
+    description: >
+      Giá xăng dầu bán lẻ Petrolimex, đọc từ bảng HTML trên webgia.com. Nguồn CHỈ có giá
+      hiện tại => mỗi dòng raw là 1 lần CHỤP (snapshot), lịch sử do mình tự tích luỹ.
+    schema: raw
+    config:
+      loaded_at_field: fetched_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: fuel_prices
+        identifier: petrolimex_fuel_prices
+        columns:
+          - name: request_date
+            description: Ngày chụp (giờ VN), KHÔNG phải logical_date.
+            data_tests: [not_null]
+
+  - name: fred
+    description: Giá dầu thô Brent (USD/thùng) từ FRED — Cục Dự trữ Liên bang St. Louis. Công bố chậm ~1 tuần.
+    schema: raw
+    config:
+      loaded_at_field: fetched_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: brent_oil
+        identifier: fred_brent_oil
+        columns:
+          - name: request_date
+            data_tests: [not_null]
+
+  - name: currency_api
+    description: Giá vàng thế giới (XAU) từ fawazahmed0/currency-api (mã nguồn mở).
+    schema: raw
+    config:
+      loaded_at_field: fetched_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: world_gold
+        identifier: world_gold_prices
+        columns:
+          - name: request_date
+            data_tests: [not_null]

@@ -1,0 +1,7 @@
+product_name,product_code,fuel_group,description
+Xăng E10 RON 95 mức 5,RON95_V,gasoline,Xăng E10 RON 95 tiêu chuẩn mức 5 (cao cấp nhất)
+Xăng E10 RON 95 mức 3,RON95_III,gasoline,Xăng E10 RON 95 tiêu chuẩn mức 3
+Xăng E5 RON 92 mức 2,E5_RON92,gasoline,Xăng sinh học E5 RON 92
+"Dầu DO 0,001S mức 5",DO_0001S,diesel,Dầu diesel hàm lượng lưu huỳnh 0.001%
+"Dầu DO 0,05S mức 2",DO_005S,diesel,Dầu diesel hàm lượng lưu huỳnh 0.05%
+Dầu hỏa 2-K,KO_2K,kerosene,Dầu hỏa

@@ -1,0 +1,79 @@
+# Mô tả + test cho tầng staging.
+# Test ở staging bắt lỗi SỚM, ngay sau khi đọc raw — trước khi lỗi lan sang marts.
+models:
+  - name: stg_vcb__exchange_rates
+    description: Tỷ giá VCB đã làm sạch. 1 dòng = 1 ngoại tệ / 1 ngày.
+    data_tests:
+      # Test tự viết (tests/generic/unique_combination.sql): cặp (ngày, mã tiền) không trùng.
+      - unique_combination:
+          arguments:
+            columns: [rate_date, currency_code]
+    columns:
+      - name: rate_date
+        data_tests: [not_null]
+      - name: currency_code
+        data_tests:
+          - not_null
+          # Mã tiền tệ chuẩn ISO 4217 luôn là 3 chữ cái in hoa.
+          - matches_regex:
+              arguments:
+                pattern: '^[A-Z]{3}$'
+      - name: buy_transfer
+        description: Giá mua chuyển khoản (VND). Mọi ngoại tệ VCB niêm yết đều có giá này.
+        data_tests: [not_null, positive]
+      - name: sell
+        description: Giá bán (VND).
+        data_tests: [not_null, positive]
+      - name: buy_cash
+        description: Giá mua tiền mặt (VND). NULL = VCB không mua tiền mặt loại này.
+        data_tests: [positive]
+
+  - name: stg_pnj__gold_prices
+    description: Giá vàng PNJ, 1 dòng = 1 lần cập nhật / 1 loại vàng / 1 khu vực. Đơn vị đồng/lượng.
+    columns:
+      - name: updated_at
+        data_tests: [not_null]
+      - name: buy_vnd_per_luong
+        description: NULL nếu định dạng số lạ (macro vn_thousands_to_numeric trả NULL).
+        data_tests: [not_null, positive]
+      - name: sell_vnd_per_luong
+        description: Có thể NULL (vd "vàng nguyên liệu mua ngoài" chỉ có giá mua).
+        data_tests: [positive]
+
+  - name: stg_petrolimex__fuel_prices
+    description: Giá xăng dầu Petrolimex theo từng lần chụp. Đơn vị đồng/lít.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [snapshot_date, product_name]
+    columns:
+      - name: product_code
+        description: >
+          NULL = sản phẩm mới/đổi tên chưa có trong seeds/fuel_products.csv.
+          Test này FAIL là tín hiệu cần cập nhật seed.
+        data_tests: [not_null]
+      - name: price_zone1_vnd_per_liter
+        data_tests: [not_null, positive]
+      - name: price_zone2_vnd_per_liter
+        data_tests: [not_null, positive]
+
+  - name: stg_fred__brent_oil
+    description: Giá dầu Brent theo ngày giao dịch (đã loại trùng giữa các cửa sổ lấy dữ liệu).
+    data_tests:
+      # FRED chậm ~1 tuần + lễ ở Mỹ => cho phép tới 14 ngày.
+      - has_recent_rows:
+          name: recent_brent_prices
+          arguments: {date_column: obs_date, max_age_days: 14}
+    columns:
+      - name: obs_date
+        data_tests: [unique, not_null]
+      - name: usd_per_barrel
+        data_tests: [not_null, positive]
+
+  - name: stg_currency_api__world_gold
+    description: Giá vàng thế giới, 1 dòng = 1 ngày.
+    columns:
+      - name: price_date
+        data_tests: [unique, not_null]
+      - name: usd_per_troy_oz
+        data_tests: [not_null, positive]

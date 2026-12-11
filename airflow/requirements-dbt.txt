@@ -1,0 +1,9 @@
+# dbt libraries - installed into a SEPARATE virtualenv (/opt/dbt_venv), see airflow/Dockerfile.
+#
+# NOTE: keep this file ASCII-only (no Vietnamese accents)!
+# On Windows, pip reads requirements files with the system encoding (cp1252),
+# so UTF-8 accented characters crash it with "UnicodeDecodeError".
+#
+# Always pin exact versions: rebuilding 6 months later gives the same environment.
+dbt-core==1.11.17
+dbt-postgres==1.11.0

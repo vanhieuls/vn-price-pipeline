@@ -1,0 +1,57 @@
+# Các model GHÉP NHIỀU NGUỒN (tag cross_source — xem dbt_project.yml).
+# Được build bởi DAG analytics_marts, sau khi mọi DAG lấy dữ liệu đã chạy.
+models:
+  - name: dim_date
+    description: Bảng lịch, mỗi ngày 1 dòng từ calendar_start_date đến hôm nay.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_fuel_vs_oil_daily
+    description: Giá xăng bán lẻ so với giá dầu thô Brent quy đổi đồng/lít.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [price_date, product_code]
+    columns:
+      - name: retail_to_crude_ratio
+        description: Giá bán lẻ ÷ giá dầu thô quy đổi. ~1,5–2 là bình thường (thuế, phí, lọc dầu).
+      - name: brent_lag_days
+        description: Số ngày giữa ngày giá xăng và ngày có giá Brent gần nhất (FRED công bố chậm).
+
+  - name: fct_market_overview_daily
+    description: >
+      Tổng quan thị trường, 1 dòng = 1 ngày, mỗi cột 1 chỉ số. Giá trị là giá GẦN NHẤT
+      tính đến ngày đó (tối đa max_carry_forward_days ngày), nên cuối tuần không bị trống.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+      - name: usd_vnd_sell
+        data_tests: [positive]
+      - name: sjc_premium_pct
+        description: "% vàng miếng SJC đắt hơn giá thế giới quy đổi."
+      - name: sjc_vs_ring_gap_vnd
+        description: Chênh lệch giá bán SJC so với vàng nhẫn PNJ (đồng/lượng).
+      - name: liters_ron95_per_luong_sjc
+        description: 1 lượng vàng SJC mua được bao nhiêu lít xăng RON 95.
+
+  - name: fct_monthly_summary
+    description: Tổng kết theo tháng cho từng chỉ số (min, max, trung bình, đầu/cuối tháng, % thay đổi).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_start, metric]
+    columns:
+      - name: metric
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - usd_vnd_sell
+                  - eur_vnd_sell
+                  - sjc_sell_vnd_per_luong
+                  - ring_sell_vnd_per_luong
+                  - world_gold_usd_per_oz
+                  - sjc_premium_pct
+                  - ron95_vnd_per_liter
+                  - brent_usd_per_barrel

@@ -1,0 +1,110 @@
+# Mô tả + test cho tầng marts — đây là "hợp đồng" với người dùng dashboard:
+# bảng nào, cột nào, nghĩa là gì, được đảm bảo những gì.
+models:
+  - name: fct_exchange_rates_daily
+    description: Tỷ giá VCB theo ngày kèm chỉ số thay đổi. 1 dòng = 1 ngoại tệ / 1 ngày.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [rate_date, currency_code]
+      # Độ mới (tests/generic/has_recent_rows.sql). "where" lọc đúng thứ dashboard cần:
+      # bảng còn EUR mà mất USD cũng phải báo.
+      - has_recent_rows:
+          name: recent_usd_rates
+          arguments: {date_column: rate_date, max_age_days: 3}
+          config: {where: "currency_code = 'USD'"}
+    columns:
+      - name: rate_date
+        description: Ngày áp dụng tỷ giá.
+        data_tests: [not_null]
+      - name: currency_code
+        description: Mã ngoại tệ ISO 4217 (USD, EUR...).
+        data_tests: [not_null]
+      - name: mid_rate
+        description: (mua chuyển khoản + bán) / 2.
+        data_tests: [not_null, positive]
+      - name: sell_change_pct
+        description: "% thay đổi giá bán so với ngày có dữ liệu liền trước."
+
+  - name: fct_gold_prices_daily
+    description: Giá vàng PNJ (TP.HCM) theo ngày, dạng nến. Đơn vị đồng/lượng.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [price_date, gold_type]
+      # 5 ngày: PNJ nghỉ Chủ nhật + lấy dữ liệu D-1 => bình thường đã có thể trễ 3 ngày.
+      # Kiểm tra TỪNG loại: lọc 'TPHCM' mà nguồn đổi tên => bảng rỗng => test này báo.
+      - has_recent_rows:
+          name: recent_sjc_prices
+          arguments: {date_column: price_date, max_age_days: 5}
+          config: {where: "gold_type = 'SJC'"}
+      - has_recent_rows:
+          name: recent_pnj_prices
+          arguments: {date_column: price_date, max_age_days: 5}
+          config: {where: "gold_type = 'PNJ'"}
+    columns:
+      - name: gold_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['SJC', 'PNJ']
+      - name: close_sell
+        description: Giá bán ở lần cập nhật cuối cùng trong ngày.
+        data_tests: [not_null, positive]
+      - name: num_updates
+        description: Số lần PNJ đổi giá trong ngày.
+        data_tests: [positive]
+
+  - name: fct_fuel_price_periods
+    description: >
+      Giá xăng dạng khoảng hiệu lực (SCD loại 2). 1 dòng = 1 mức giá của 1 sản phẩm.
+      valid_to = NULL nghĩa là giá MỚI NHẤT mình chụp được. Luôn xem kèm last_seen_date:
+      nếu lâu không chụp được (nguồn lỗi, DAG tắt) thì "mới nhất" có thể đã cũ —
+      test recent_ron95_prices trên fct_fuel_prices_daily sẽ báo khi đó.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [product_code, valid_from]
+    columns:
+      - name: product_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fuel_products')
+                field: product_code
+      - name: valid_from
+        data_tests: [not_null]
+      - name: price_zone1_vnd_per_liter
+        data_tests: [not_null, positive]
+      - name: change_pct
+        description: "% thay đổi so với mức giá liền trước (NULL ở mức giá đầu tiên ghi nhận)."
+
+  - name: fct_fuel_prices_daily
+    description: Giá xăng theo ngày, trải ra từ fct_fuel_price_periods. 1 dòng = 1 sản phẩm / 1 ngày.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [price_date, product_code]
+      - has_recent_rows:
+          name: recent_ron95_prices
+          arguments: {date_column: price_date, max_age_days: 2}
+          config: {where: "product_code = 'RON95_V'"}
+    columns:
+      - name: is_observed
+        description: TRUE = có chụp thật ngày đó; FALSE = suy ra từ khoảng hiệu lực.
+
+  - name: fct_gold_premium_daily
+    description: Chênh lệch giá vàng SJC so với giá thế giới quy đổi (đồng/lượng và %).
+    data_tests:
+      - has_recent_rows:
+          name: recent_gold_premium
+          arguments: {date_column: price_date, max_age_days: 5}
+    columns:
+      - name: price_date
+        data_tests: [unique, not_null]
+      - name: world_vnd_per_luong
+        data_tests: [not_null, positive]
+      - name: premium_pct
+        description: Dương = vàng trong nước đắt hơn thế giới.

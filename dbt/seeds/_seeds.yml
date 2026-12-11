@@ -1,0 +1,25 @@
+# SEED = file CSV nhỏ nằm trong project dbt, `dbt seed` nạp nó thành bảng.
+#
+# Dùng cho DỮ LIỆU THAM CHIẾU ít thay đổi, do CHÍNH MÌNH quản lý: danh mục, bảng
+# ánh xạ tên -> mã... Ưu điểm: nằm trong Git, sửa là có lịch sử, review được.
+# KHÔNG dùng seed cho dữ liệu lớn hay dữ liệu từ nguồn bên ngoài (đó là việc của raw).
+seeds:
+  - name: fuel_products
+    description: Ánh xạ tên sản phẩm Petrolimex (thay đổi theo quy định) -> mã ổn định dùng trong phân tích.
+    config:
+      schema: staging
+      column_types:
+        product_name: text
+        product_code: text
+        fuel_group: text
+        description: text
+    columns:
+      - name: product_name
+        data_tests: [unique, not_null]
+      - name: product_code
+        data_tests: [unique, not_null]
+      - name: fuel_group
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['gasoline', 'diesel', 'kerosene']
